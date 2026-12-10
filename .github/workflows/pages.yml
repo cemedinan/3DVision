@@ -19,6 +19,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Restaurar modelo original
+        run: |
+          python3 - <<'PY'
+          import pathlib, zlib, hashlib
+          parts = pathlib.Path('modelparts')
+          target = pathlib.Path('models/BajoMB09.glb')
+          if not target.exists():
+              data = zlib.decompress(b''.join(p.read_bytes() for p in sorted(parts.glob('modelpart*.bin'))))
+              assert hashlib.sha256(data).hexdigest() == '9090205c8a1836582abf94e533ffcd80fed48cecd1207bf8f25b68c9cf5ececf'
+              target.parent.mkdir(exist_ok=True)
+              target.write_bytes(data)
+          PY
       - name: Regenerar catálogo
         run: python3 scripts/catalog.py
       - name: Preparar sitio
