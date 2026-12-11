@@ -33,6 +33,8 @@ jobs:
           PY
       - name: Restaurar Layout
         run: python3 rebuild_layout.py
+      - name: Restaurar BajoMB09 rev1
+        run: cat modelparts/rev1/part*.bin > models/BajoMB09_rev1.glb
       - name: Regenerar catálogo
         run: python3 scripts/catalog.py
       - name: Preparar sitio
