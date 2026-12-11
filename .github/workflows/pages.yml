@@ -31,6 +31,8 @@ jobs:
               target.parent.mkdir(exist_ok=True)
               target.write_bytes(data)
           PY
+      - name: Restaurar Layout
+        run: python3 rebuild_layout.py
       - name: Regenerar catálogo
         run: python3 scripts/catalog.py
       - name: Preparar sitio
