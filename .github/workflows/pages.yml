@@ -43,7 +43,7 @@ jobs:
           cp index.html LayoutMB9.html editor.html editor2.html editor2.css editor2.js presentation.js style.css viewer.js glb.js models.json /tmp/site/
           cp -r vendor models /tmp/site/
           touch /tmp/site/.nojekyll
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: /tmp/site
       - id: deployment
