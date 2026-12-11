@@ -36,7 +36,7 @@ jobs:
       - name: Preparar sitio
         run: |
           mkdir -p /tmp/site
-          cp index.html style.css viewer.js glb.js models.json /tmp/site/
+          cp editor.html style.css viewer.js glb.js models.json /tmp/site/
           cp -r vendor models /tmp/site/
           touch /tmp/site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
