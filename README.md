@@ -1,13 +1,13 @@
-# 3DVision
+# Prisma
 
 Visor estático de modelos GLB 2.0, preparado para GitHub Pages. No requiere servidor de aplicación, base de datos ni Node.js. El código del visor es independiente de la aplicación estudiada; utiliza Three.js r160 y sus complementos de código abierto.
 
 ## Publicación en GitHub Pages
 
-1. Crea un repositorio en GitHub (por ejemplo `Industrial3DViewer`).
-2. Descomprime este ZIP. Sube **el contenido** de `Industrial3DViewer` a la raíz del repositorio, incluida la carpeta oculta `.github` y su workflow `workflows/pages.yml`.
+1. Crea un repositorio en GitHub (por ejemplo `Prisma`).
+2. Descomprime este ZIP. Sube **el contenido** de `Prisma` a la raíz del repositorio, incluida la carpeta oculta `.github` y su workflow `workflows/pages.yml`.
 3. En Settings → Pages, selecciona GitHub Actions como Source. La rama debe llamarse `main` (si tiene otro nombre, ajusta el workflow).
-4. Ejecuta el workflow `Publicar visor GLB` desde Actions si no se inicia automáticamente.
+4. Ejecuta el workflow `Publicar Prisma` desde Actions si no se inicia automáticamente.
 5. GitHub mostrará la URL del sitio al finalizar correctamente.
 
 La carpeta `models/` contiene BajoMB09.glb, como modelo inicial. Añade todos los GLB autorizados que quieras a esa carpeta, incluso en subcarpetas. El workflow regenera `models.json` automáticamente antes de cada publicación. GitHub Pages no enumera directorios por sí solo. No necesitas editar el catálogo manualmente.
