@@ -17,7 +17,7 @@ const draco=new DRACOLoader();draco.setDecoderPath(new URL('./vendor/draco/',imp
 let root=null,parsed=null,entries=[],selected=null,changed=new Map(),sourceName='',loading=false,serial=0,fullBox=new THREE.Box3(),catalog=new Map(),owner=new WeakMap(),highlighted=[];
 const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
 new ResizeObserver(()=>{const {clientWidth:w,clientHeight:h}=$('canvas');if(w&&h){camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}}).observe($('canvas'));
-renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);updateDimensions();updateMassLabel();});
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);updateDimensions();updateMassLabel();renderMeasureOverlay();});
 function status(t){$('status').textContent=t;}
 function notice(t){$('notice').textContent=t;$('notice').hidden=!t;}
 function dirty(){ $('dirty').textContent=changed.size?`${changed.size} nombre(s) modificado(s)`:''; $('save').disabled=!parsed||loading; }
@@ -60,10 +60,34 @@ let down;renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.client
 $('save').onclick=async()=>{if(!parsed||loading)return;try{const bytes=renameGLB(parsed,changed),base=sourceName.split('/').pop().replace(/\.glb$/i,''),name=`${base}_editado.glb`;const blob=new Blob([bytes],{type:'model/gltf-binary'});if(typeof window.showSaveFilePicker==='function'){try{const handle=await window.showSaveFilePicker({suggestedName:name,types:[{description:'Modelo',accept:{'model/gltf-binary':['.glb']}}]});const w=await handle.createWritable();await w.write(blob);await w.close();status(`Modelo guardado: ${handle.name}`);}catch(e){if(e.name==='AbortError')return;throw e;}}else{const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);status(`Modelo generado: ${name}`);}parsed=readGLB(bytes.buffer);for(const e of entries)e.original=parsed.json.nodes[e.i]?.name||'';changed.clear();refresh();}catch(e){status(`Error al guardar: ${e.message}`);}};
 
 let measuring=false, firstPoint=null, marks=[], dimensions=[];
+const measureOverlay=new THREE.Scene();
+const measureBufferSize=new THREE.Vector2(),measureOrigin=new THREE.Vector2();
+let measureFrame=null;
+function measureMaterial(){return new THREE.ShaderMaterial({
+ uniforms:{backgroundFrame:{value:null},frameSize:{value:measureBufferSize}},
+ vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+ fragmentShader:'uniform sampler2D backgroundFrame; uniform vec2 frameSize; void main(){vec3 bg=texture2D(backgroundFrame,gl_FragCoord.xy/frameSize).rgb; vec3 inv=1.0-bg; float y=dot(bg,vec3(0.2126,0.7152,0.0722)); float contrast=length(inv-bg); if(contrast<0.65){inv=mix(inv,y>0.5?vec3(0.0):vec3(1.0),1.0-smoothstep(0.15,0.65,contrast));} gl_FragColor=vec4(inv,1.0);}',
+ depthTest:false,depthWrite:false,toneMapped:false
+});}
+function renderMeasureOverlay(){
+ if(!marks.length)return;
+ renderer.getDrawingBufferSize(measureBufferSize);
+ const w=measureBufferSize.x,h=measureBufferSize.y;
+ if(!w||!h)return;
+ if(!measureFrame||measureFrame.image.width!==w||measureFrame.image.height!==h){
+  if(measureFrame)measureFrame.dispose();
+  measureFrame=new THREE.FramebufferTexture(w,h);
+  measureFrame.minFilter=THREE.NearestFilter;measureFrame.magFilter=THREE.NearestFilter;
+ }
+ renderer.copyFramebufferToTexture(measureOrigin,measureFrame);
+ for(const o of marks)o.material.uniforms.backgroundFrame.value=measureFrame;
+ const auto=renderer.autoClear;renderer.autoClear=false;
+ try{renderer.render(measureOverlay,camera);}finally{renderer.autoClear=auto;}
+}
 const hint=$('measureHint');
-function clearMeasures(){for(const o of marks){scene.remove(o);o.geometry.dispose();o.material.dispose();}marks=[];for(const d of dimensions)d.label.remove();dimensions=[];firstPoint=null;if(measuring)hint.textContent='Selecciona el primer punto sobre el modelo';}
-function marker(p){const o=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshBasicMaterial({color:0xbfff00,depthTest:false}));o.position.copy(p);o.userData.measureMarker=true;o.renderOrder=100;scene.add(o);marks.push(o);}
-function measurePoint(p){marker(p);if(!firstPoint){firstPoint=p.clone();hint.textContent='Selecciona el segundo punto';return;}const a=firstPoint,b=p.clone();const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),new THREE.LineBasicMaterial({color:0xbfff00,depthTest:false}));line.renderOrder=99;scene.add(line);marks.push(line);const label=el('div','measureLabel', (a.distanceTo(b)*1000).toLocaleString('es-CL',{maximumFractionDigits:2})+' mm');$('viewport').append(label);dimensions.push({label,mid:a.clone().lerp(b,.5)});firstPoint=null;hint.textContent='Selecciona dos puntos para otra medición';}
+function clearMeasures(){for(const o of marks){measureOverlay.remove(o);o.geometry.dispose();o.material.dispose();}marks=[];for(const d of dimensions)d.label.remove();dimensions=[];firstPoint=null;if(measuring)hint.textContent='Selecciona el primer punto sobre el modelo';}
+function marker(p){const o=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),measureMaterial());o.position.copy(p);o.userData.measureMarker=true;o.renderOrder=100;measureOverlay.add(o);marks.push(o);}
+function measurePoint(p){marker(p);if(!firstPoint){firstPoint=p.clone();hint.textContent='Selecciona el segundo punto';return;}const a=firstPoint,b=p.clone();const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),measureMaterial());line.renderOrder=99;measureOverlay.add(line);marks.push(line);const label=el('div','measureLabel', (a.distanceTo(b)*1000).toLocaleString('es-CL',{maximumFractionDigits:2})+' mm');$('viewport').append(label);dimensions.push({label,mid:a.clone().lerp(b,.5)});firstPoint=null;hint.textContent='Selecciona dos puntos para otra medición';}
 function updateDimensions(){const w=$('canvas').clientWidth,h=$('canvas').clientHeight;for(const o of marks){if(!o.userData.measureMarker)continue;const depth=-o.position.clone().applyMatrix4(camera.matrixWorldInverse).z;o.scale.setScalar(Math.max(depth,0.00001)*Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV()/2))*10/Math.max(h,1));}for(const d of dimensions){const p=d.mid.clone().project(camera);d.label.hidden=p.z>1||p.z< -1||Math.abs(p.x)>1||Math.abs(p.y)>1;d.label.style.left=((p.x+1)*w/2)+'px';d.label.style.top=((1-p.y)*h/2)+'px';}}
 $('measure').onclick=()=>{measuring=!measuring;firstPoint=null;$('measure').setAttribute('aria-pressed',String(measuring));hint.hidden=!measuring;hint.textContent='Selecciona el primer punto sobre el modelo';renderer.domElement.style.cursor=measuring?'crosshair':'';};
 $('clearMeasure').onclick=clearMeasures;
