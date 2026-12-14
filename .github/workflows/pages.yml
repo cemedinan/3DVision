@@ -1,4 +1,5 @@
 name: Publicar Prisma
+# Publicación posterior al cambio de nombre del repositorio
 on:
   push:
     branches: [main]
